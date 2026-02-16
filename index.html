@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LUNA DE MI VIDA</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: 'Arial', sans-serif; }
+        
+        /* Capas */
+        canvas { position: absolute; top: 0; left: 0; }
+        #canvas-stars { z-index: 1; }
+        #canvas-text { z-index: 2; }
+
+        /* Botón */
+        #btn-iniciar {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 15px 40px;
+            font-size: 20px;
+            background: #ff4d6d;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            z-index: 100;
+            box-shadow: 0 0 20px rgba(255, 77, 109, 0.8);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="btn-iniciar">Quiero recordarte algo</button>
+    
+    <audio id="musica" loop>
+        <source src="musica.mp3" type="audio/mpeg">
+    </audio>
+
+    <canvas id="canvas-stars"></canvas>
+    <canvas id="canvas-text"></canvas>
+
+    <script>
+        // 1. CONFIGURACIÓN INICIAL
+        const canvasText = document.getElementById('canvas-text');
+        const ctxText = canvasText.getContext('2d');
+        const canvasStars = document.getElementById('canvas-stars');
+        const ctxStars = canvasStars.getContext('2d');
+        const btn = document.getElementById('btn-iniciar');
+        const audio = document.getElementById('musica');
+
+        let particles = [];
+        let stars = [];
+        let currentIndex = 0;
+        const mouse = { x: null, y: null, radius: 0 };
+
+        // Ajustar tamaño al iniciar
+        function resize() {
+            canvasText.width = window.innerWidth;
+            canvasText.height = window.innerHeight;
+            canvasStars.width = window.innerWidth;
+            canvasStars.height = window.innerHeight;
+            initStars(); 
+        }
+        window.addEventListener('resize', resize);
+
+        // 2. DATOS A MOSTRAR (Edita esto)
+        const lista = [
+            { t: 'texto', v: "Hola Luna de mi vida" },
+            { t: 'corazon' },
+            { t: 'texto', v: "Eres mi Princesa" },
+            { t: 'texto', v: "Mi Bebe" },
+            { t: 'corazon' },
+            { t: 'texto', v: "Te Amo Mucho" },
+            { t: 'texto', v: "Sos mi todo" },
+            { t: 'corazon' },
+            { t: 'texto', v: "Gracias por quererme" },
+            { t: 'texto', v: "Te Adoro" },
+            { t: 'corazon' },
+            { t: 'texto', v: "Te Amo" },
+            { t: 'corazon' },
+            { t: 'texto', v: "Por Siempre" },
+            { t: 'corazon' }
+        ];
+
+        // 3. CLASES (Estrellas y Partículas)
+        class Star {
+            constructor() {
+                this.x = Math.random() * canvasStars.width;
+                this.y = Math.random() * canvasStars.height;
+                this.size = Math.random() * 2;
+                this.blink = Math.random();
+            }
+            update() {
+                this.blink += 0.05;
+                const opacity = (Math.sin(this.blink) + 1) / 2; // Parpadeo suave
+                ctxStars.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+                ctxStars.beginPath();
+                ctxStars.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctxStars.fill();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, baseX, baseY) {
+                this.x = x;
+                this.y = y;
+                this.baseX = baseX;
+                this.baseY = baseY;
+                this.size = Math.random() * 2 + 1;
+                this.density = (Math.random() * 30) + 1;
+                // Color rosa/rojo aleatorio
+                this.color = `hsl(0, 100%, 70%)`;
+            }
+            update() {
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                let forceDirectionX = dx / distance;
+                let forceDirectionY = dy / distance;
+                let force = (mouse.radius - distance) / mouse.radius;
+                
+                if (distance < mouse.radius) {
+                    this.x -= forceDirectionX * force * this.density;
+                    this.y -= forceDirectionY * force * this.density;
+                } else {
+                    if (this.x !== this.baseX) this.x -= (this.x - this.baseX) / 40;
+                    if (this.y !== this.baseY) this.y -= (this.y - this.baseY) / 40;
+                }
+                ctxText.fillStyle = this.color;
+                ctxText.beginPath();
+                ctxText.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctxText.fill();
+            }
+        }
+
+        // 4. FUNCIONES MÁGICAS
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < 200; i++) stars.push(new Star());
+        }
+
+        function getTextCoordinates(text) {
+    ctxText.clearRect(0, 0, canvasText.width, canvasText.height);
+
+    // Si el ancho es menor a 600px (celular), usa 40px; si no, usa 80px.
+    const fontSize = window.innerWidth < 600 ? 40 : 80; 
+    ctxText.font = `bold ${fontSize}px Arial`;
+    
+    ctxText.textAlign = 'center';
+    ctxText.textBaseline = 'middle';
+    ctxText.fillStyle = 'white';
+    
+    // Dibujamos el texto en el centro exacto
+    ctxText.fillText(text, canvasText.width / 2, canvasText.height / 2);
+            
+            const imageData = ctxText.getImageData(0,0, canvasText.width, canvasText.height);
+            const coordinates = [];
+            
+            // Escanear pixeles (saltando de 4 en 4 para rendimiento)
+            for (let y = 0; y < imageData.height; y += 4) {
+                for (let x = 0; x < imageData.width; x += 4) {
+                    if (imageData.data[(y * 4 * imageData.width) + (x * 4) + 3] > 128) {
+                        coordinates.push({x, y});
+                    }
+                }
+            }
+            return coordinates;
+        }
+
+        function getHeartCoordinates() {
+    const coordinates = [];
+    const centerX = canvasText.width / 2;
+    const centerY = canvasText.height / 2;
+    
+    // Ajusta el tamaño base del corazón según la pantalla
+    const scaleBase = window.innerWidth < 600 ? 
+                      Math.min(canvasText.width, canvasText.height) * 0.12 : 
+                      Math.min(canvasText.width, canvasText.height) * 0.15;
+
+    for (let i = 1; i <= 3; i++) { 
+        const s = scaleBase * (i * 0.4 + 0.5);
+        for (let a = 0; a < Math.PI * 2; a += 0.05) {
+            const x = 16 * Math.pow(Math.sin(a), 3);
+            const y = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+            coordinates.push({ x: centerX + x * s, y: centerY + y * s });
+        }
+    }
+    return coordinates;
+}
+
+        function createParticles(shape) {
+            particles = []; // ¡LIMPIAR ANTERIORES!
+            ctxText.clearRect(0,0, canvasText.width, canvasText.height); 
+
+            let coords;
+            if (shape.t === 'texto') coords = getTextCoordinates(shape.v);
+            else coords = getHeartCoordinates();
+
+            coords.forEach(pos => {
+                // Nacen en el centro
+                particles.push(new Particle(canvasText.width/2, canvasText.height/2, pos.x, pos.y));
+            });
+        }
+
+        // 5. ANIMACIÓN
+        function animate() {
+            // Fondo estrellas
+            ctxStars.clearRect(0, 0, canvasStars.width, canvasStars.height);
+            stars.forEach(star => star.update());
+
+            // Primer plano texto
+            ctxText.clearRect(0, 0, canvasText.width, canvasText.height);
+            particles.forEach(p => p.update());
+            
+            requestAnimationFrame(animate);
+        }
+
+        // 6. EVENTOS
+        window.addEventListener('mousemove', e => {
+            mouse.x = e.x;
+            mouse.y = e.y;
+        });
+
+        // CLICK PRINCIPAL
+        btn.addEventListener('click', () => {
+            console.log("Iniciando..."); // Mensaje en consola para verificar
+            btn.style.display = 'none';
+            
+            // Intentar reproducir música (con protección de error)
+            audio.play().catch(e => console.log("Falta música o permiso denegado", e));
+
+            resize(); // Asegurar tamaño
+            animate(); // Arrancar bucle
+            
+            // Mostrar primera forma
+            createParticles(lista[currentIndex]);
+            currentIndex++;
+        });
+
+        // CAMBIAR FORMA AL CLIC EN PANTALLA
+        window.addEventListener('click', (e) => {
+            if (e.target === btn) return; // Ignorar si es el botón de inicio
+            if (currentIndex >= lista.length) currentIndex = 0;
+            createParticles(lista[currentIndex]);
+            currentIndex++;
+        });
+
+    </script>
+</body>
+</html>
